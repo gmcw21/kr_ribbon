@@ -699,12 +699,56 @@
       font-weight: 700;
     }
 
-    /* 선택 목록 (순서대로) */
-    .ordered-list-wrap {
+    /* 선택 목록 (순서대로 + 순서 조정) */
+    .order-toolbar {
       margin-top: 14px;
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .order-toolbar-hint {
+      font-size: 0.73rem;
+      font-weight: 700;
+      color: var(--slate-500);
+    }
+
+    .btn-order-reset {
+      background: var(--white);
+      border: 1px solid var(--slate-300);
+      color: var(--slate-700);
+      border-radius: 5px;
+      font-size: 0.71rem;
+      font-weight: 700;
+      padding: 3px 9px;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+
+    .btn-order-reset:hover:not(:disabled) {
+      background: var(--gold-100);
+      border-color: var(--gold-500);
+      color: #78530a;
+    }
+
+    .btn-order-reset.active-custom {
+      background: var(--gold-100);
+      border-color: var(--gold-500);
+      color: #78530a;
+    }
+
+    .btn-order-reset:disabled {
+      opacity: 0.45;
+      cursor: default;
+    }
+
+    .ordered-list-wrap {
       border: 1px solid var(--slate-200);
       border-radius: var(--radius-sm);
-      max-height: 230px;
+      max-height: 270px;
       overflow-y: auto;
     }
 
@@ -717,6 +761,7 @@
     .ordered-table th {
       position: sticky;
       top: 0;
+      z-index: 2;
       background: var(--slate-100);
       color: var(--slate-700);
       font-weight: 800;
@@ -729,6 +774,80 @@
       padding: 6px 8px;
       border-bottom: 1px solid var(--slate-100);
       vertical-align: middle;
+    }
+
+    .ordered-table tr.draggable-row {
+      cursor: grab;
+      transition: background 0.12s ease;
+    }
+
+    .ordered-table tr.draggable-row:hover {
+      background: var(--slate-50);
+    }
+
+    .ordered-table tr.draggable-row.dragging {
+      opacity: 0.42;
+      background: var(--gold-100);
+    }
+
+    .ordered-table tr.drag-over-top td {
+      border-top: 2.5px solid var(--gold-500);
+    }
+
+    .ordered-table tr.drag-over-bottom td {
+      border-bottom: 2.5px solid var(--gold-500);
+    }
+
+    .seq-cell {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-weight: 800;
+      color: var(--navy-900);
+      white-space: nowrap;
+    }
+
+    .drag-handle {
+      color: var(--slate-400, #94a3b8);
+      font-size: 0.82rem;
+      letter-spacing: -1px;
+      user-select: none;
+      cursor: grab;
+    }
+
+    .order-controls {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+    }
+
+    .btn-move-mini {
+      width: 22px;
+      height: 22px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--slate-50);
+      border: 1px solid var(--slate-300);
+      color: var(--navy-900);
+      border-radius: 4px;
+      font-size: 0.65rem;
+      font-weight: 900;
+      cursor: pointer;
+      line-height: 1;
+      padding: 0;
+      transition: all 0.12s ease;
+    }
+
+    .btn-move-mini:hover:not(:disabled) {
+      background: var(--navy-900);
+      border-color: var(--navy-900);
+      color: var(--white);
+    }
+
+    .btn-move-mini:disabled {
+      opacity: 0.3;
+      cursor: default;
     }
 
     .btn-remove-mini {
@@ -1061,13 +1180,10 @@
         <p class="brand-sub">입대·임관일 기준 자동 판정 + 선택약장 서열 자동 정렬 + A4 1장 제작 의뢰서 인쇄/PDF 출력</p>
       </div>
       <div class="header-actions">
-        <button type="button" class="btn btn-gold" id="btnImportJson">이미지 JSON 불러오기</button>
         <button type="button" class="btn btn-outline-light" id="btnResetAll">초기화</button>
       </div>
     </div>
   </header>
-
-  <input type="file" id="jsonFileInput" accept="application/json,.json" style="display:none;">
 
   <!-- 메인 작업 영역 -->
   <main class="main-grid">
@@ -1211,7 +1327,7 @@
               <div class="info-box-val" id="sumRankUniform">-</div>
             </div>
             <div class="info-box">
-              <div class="info-box-label">총 패용 수량 (서열순)</div>
+              <div class="info-box-label" id="sumOrderLabel">총 패용 수량 (규정 서열순)</div>
               <div class="info-box-val" id="sumTotalCount">약장 0종</div>
             </div>
             <div class="info-box">
@@ -1235,19 +1351,24 @@
             <div class="badge-list-inline" id="badgeListInline"></div>
           </div>
 
-          <!-- 패용 순서 목록 -->
+          <!-- 패용 순서 조정 툴바 & 목록 -->
+          <div class="order-toolbar">
+            <span class="order-toolbar-hint">▲▼ 버튼 또는 드래그로 패용 순서 조정</span>
+            <button type="button" class="btn-order-reset" id="btnResetOrder" disabled>규정 서열순 복원</button>
+          </div>
           <div class="ordered-list-wrap">
             <table class="ordered-table">
               <thead>
                 <tr>
-                  <th style="width:42px;">순번</th>
+                  <th style="width:54px;">순번</th>
                   <th>약장명 (패용 순서)</th>
-                  <th style="width:68px; text-align:center;">구분</th>
+                  <th style="width:58px; text-align:center;">순서</th>
+                  <th style="width:54px; text-align:center;">구분</th>
                 </tr>
               </thead>
               <tbody id="orderedTableBody">
                 <tr>
-                  <td colspan="3" style="text-align:center; color:var(--slate-500); padding:16px;">선택된 약장이 없습니다.</td>
+                  <td colspan="4" style="text-align:center; color:var(--slate-500); padding:16px;">선택된 약장이 없습니다.</td>
                 </tr>
               </tbody>
             </table>
@@ -1651,9 +1772,9 @@
     /* ==========================================================================
        3. 상태 관리 및 자동 판정 로직
        ========================================================================== */
-    const STORAGE_IMG_KEY = 'rok_military_ribbons_custom_images_v1';
     let customImages = {};
     let toastTimer = null;
+    let draggedCode = null;
 
     const state = {
       enlistDate: '',
@@ -1663,6 +1784,7 @@
       redCrossPaid: false,
       excludedAutoCodes: new Set(),
       selectedCodes: new Set(),
+      customOrder: [],
       activeTab: 'medal',
       branchFilter: '전체',
       search: '',
@@ -1686,15 +1808,16 @@
       ribbonGrid: document.getElementById('ribbonGrid'),
       selectedCounter: document.getElementById('selectedCounter'),
       sumRankUniform: document.getElementById('sumRankUniform'),
+      sumOrderLabel: document.getElementById('sumOrderLabel'),
       sumTotalCount: document.getElementById('sumTotalCount'),
       sumEnlist: document.getElementById('sumEnlist'),
       sumCommission: document.getElementById('sumCommission'),
       rackStage: document.getElementById('rackStage'),
       badgeStage: document.getElementById('badgeStage'),
       badgeListInline: document.getElementById('badgeListInline'),
+      btnResetOrder: document.getElementById('btnResetOrder'),
       orderedTableBody: document.getElementById('orderedTableBody'),
       printArea: document.getElementById('printArea'),
-      jsonFileInput: document.getElementById('jsonFileInput'),
       toast: document.getElementById('toast')
     };
 
@@ -1706,23 +1829,16 @@
     }
 
     function loadCustomImages() {
-      let embedded = {};
       try {
         const el = document.getElementById('embedded-custom-images');
         if (el && el.textContent.trim()) {
-          embedded = JSON.parse(el.textContent.trim()) || {};
+          customImages = JSON.parse(el.textContent.trim()) || {};
+        } else {
+          customImages = {};
         }
       } catch (e) {
-        embedded = {};
+        customImages = {};
       }
-      let stored = {};
-      try {
-        const raw = localStorage.getItem(STORAGE_IMG_KEY);
-        if (raw) stored = JSON.parse(raw) || {};
-      } catch (e) {
-        stored = {};
-      }
-      customImages = Object.assign({}, embedded, stored);
     }
 
     function renderGraphic(item, width = 96, height = 30) {
@@ -1827,6 +1943,46 @@
       return autoCodes;
     }
 
+    function applyCustomRibbonOrder(defaultRibbons) {
+      if (state.customOrder.length === 0) {
+        return { ribbons: defaultRibbons, isCustom: false };
+      }
+
+      const byCode = new Map(defaultRibbons.map(x => [x.code, x]));
+      // 1) 기존 커스텀 순서에서 현재 활성화된 항목만 유지
+      const orderedCodes = state.customOrder.filter(c => byCode.has(c));
+
+      // 2) 새로 추가된 약장은 규정 서열에 가까운 위치에 자연스럽게 삽입
+      for (const item of defaultRibbons) {
+        if (!orderedCodes.includes(item.code)) {
+          let insertIdx = 0;
+          for (let i = 0; i < orderedCodes.length; i++) {
+            const existing = byCode.get(orderedCodes[i]);
+            if (existing && existing.order < item.order) {
+              insertIdx = i + 1;
+            }
+          }
+          orderedCodes.splice(insertIdx, 0, item.code);
+        }
+      }
+
+      // 3) 규정 서열순과 완전히 동일하면 커스텀 상태 해제
+      const defaultCodes = defaultRibbons.map(x => x.code);
+      const isSameAsDefault = orderedCodes.length === defaultCodes.length &&
+        orderedCodes.every((c, idx) => c === defaultCodes[idx]);
+
+      if (isSameAsDefault) {
+        state.customOrder = [];
+        return { ribbons: defaultRibbons, isCustom: false };
+      }
+
+      state.customOrder = orderedCodes;
+      return {
+        ribbons: orderedCodes.map(c => byCode.get(c)),
+        isCustom: true
+      };
+    }
+
     function getActiveItems() {
       const autoCodes = computeAutoRibbons();
       const autoSet = new Set(autoCodes.filter(c => !state.excludedAutoCodes.has(c)));
@@ -1841,11 +1997,41 @@
         .filter(Boolean)
         .sort((a, b) => a.order - b.order);
 
+      const defaultRibbons = allItems.filter(x => x.spec.kind !== 'badge');
+      const { ribbons, isCustom } = applyCustomRibbonOrder(defaultRibbons);
+
       return {
         autoCodes,
-        ribbons: allItems.filter(x => x.spec.kind !== 'badge'),
+        ribbons,
+        isCustomOrder: isCustom,
         badges: allItems.filter(x => x.spec.kind === 'badge')
       };
+    }
+
+    function moveRibbonOrder(code, delta) {
+      const { ribbons } = getActiveItems();
+      const codes = ribbons.map(x => x.code);
+      const idx = codes.indexOf(code);
+      const targetIdx = idx + delta;
+      if (idx === -1 || targetIdx < 0 || targetIdx >= codes.length) return;
+      [codes[idx], codes[targetIdx]] = [codes[targetIdx], codes[idx]];
+      state.customOrder = codes;
+      renderPreview();
+    }
+
+    function reorderRibbonByDrop(fromCode, toCode, insertAfter) {
+      if (!fromCode || !toCode || fromCode === toCode) return;
+      const { ribbons } = getActiveItems();
+      const codes = ribbons.map(x => x.code);
+      const fromIdx = codes.indexOf(fromCode);
+      if (fromIdx === -1) return;
+      codes.splice(fromIdx, 1);
+      let toIdx = codes.indexOf(toCode);
+      if (toIdx === -1) return;
+      if (insertAfter) toIdx += 1;
+      codes.splice(toIdx, 0, fromCode);
+      state.customOrder = codes;
+      renderPreview();
     }
 
     /* ==========================================================================
@@ -1927,17 +2113,20 @@
     }
 
     function renderPreview() {
-      const { autoCodes, ribbons, badges } = getActiveItems();
+      const { autoCodes, ribbons, isCustomOrder, badges } = getActiveItems();
       renderAutoChips(autoCodes);
 
       // 전투복 경고
       els.combatWarning.style.display = state.uniformType === '전투복' ? 'block' : 'none';
 
-      // 기본정보 요약
+      // 기본정보 요약 & 순서 복원 버튼 상태
       els.sumRankUniform.textContent = `${state.rankGroup} / ${state.uniformType.split(' ')[0]}`;
+      els.sumOrderLabel.textContent = isCustomOrder ? '총 패용 수량 (사용자 순서)' : '총 패용 수량 (규정 서열순)';
       els.sumTotalCount.textContent = badges.length > 0
         ? `약장 ${ribbons.length}종 · 휘장 ${badges.length}종`
         : `약장 ${ribbons.length}종`;
+      els.btnResetOrder.disabled = !isCustomOrder;
+      els.btnResetOrder.classList.toggle('active-custom', isCustomOrder);
       const dur = calcServiceDuration(state.enlistDate);
       els.sumEnlist.textContent = state.enlistDate
         ? `${state.enlistDate}${dur ? ` (${dur.years}년 ${dur.months}월)` : ''}`
@@ -1975,17 +2164,28 @@
         els.badgeStage.style.display = 'none';
       }
 
-      // 순서 목록 테이블
-      const allOrdered = [...ribbons, ...badges];
-      if (allOrdered.length === 0) {
-        els.orderedTableBody.innerHTML = '<tr><td colspan="3" style="text-align:center; color:var(--slate-500); padding:16px;">선택된 약장이 없습니다.</td></tr>';
+      // 순서 목록 테이블 (약장은 ▲▼ 및 드래그로 순서 조정 가능)
+      const ribbonCount = ribbons.length;
+      if (ribbonCount === 0 && badges.length === 0) {
+        els.orderedTableBody.innerHTML = '<tr><td colspan="4" style="text-align:center; color:var(--slate-500); padding:16px;">선택된 약장이 없습니다.</td></tr>';
       } else {
-        els.orderedTableBody.innerHTML = allOrdered.map((item, i) => `
-          <tr>
-            <td style="font-weight:800; color:var(--navy-900);">${item.spec.kind === 'badge' ? '휘장' : i + 1}</td>
+        const ribbonRowsHtml = ribbons.map((item, i) => `
+          <tr class="draggable-row" draggable="true" data-ribbon-code="${item.code}">
+            <td>
+              <span class="seq-cell" title="드래그하여 순서를 이동할 수 있습니다.">
+                <span class="drag-handle" aria-hidden="true">⋮⋮</span>
+                <span>${i + 1}</span>
+              </span>
+            </td>
             <td>
               <div style="font-weight:700;">${item.name}</div>
               <div style="font-size:0.7rem; color:var(--slate-500);">${item.code} · ${item.printName}</div>
+            </td>
+            <td style="text-align:center;">
+              <div class="order-controls">
+                <button type="button" class="btn-move-mini" data-move-up="${item.code}" title="위로 이동" ${i === 0 ? 'disabled' : ''}>▲</button>
+                <button type="button" class="btn-move-mini" data-move-down="${item.code}" title="아래로 이동" ${i === ribbonCount - 1 ? 'disabled' : ''}>▼</button>
+              </div>
             </td>
             <td style="text-align:center;">
               ${item.isAuto
@@ -1994,6 +2194,22 @@
             </td>
           </tr>
         `).join('');
+
+        const badgeRowsHtml = badges.map(item => `
+          <tr>
+            <td style="font-weight:800; color:#b4861e;">휘장</td>
+            <td>
+              <div style="font-weight:700;">${item.name}</div>
+              <div style="font-size:0.7rem; color:var(--slate-500);">${item.code} · ${item.printName}</div>
+            </td>
+            <td style="text-align:center; color:var(--slate-500); font-size:0.7rem;">별도</td>
+            <td style="text-align:center;">
+              <button type="button" class="btn-remove-mini" data-remove-code="${item.code}">제거</button>
+            </td>
+          </tr>
+        `).join('');
+
+        els.orderedTableBody.innerHTML = ribbonRowsHtml + badgeRowsHtml;
       }
     }
 
@@ -2169,47 +2385,93 @@
     });
 
     els.orderedTableBody.addEventListener('click', e => {
-      const btn = e.target.closest('[data-remove-code]');
-      if (!btn) return;
-      state.selectedCodes.delete(btn.dataset.removeCode);
-      renderAll();
+      const upBtn = e.target.closest('[data-move-up]');
+      if (upBtn) {
+        moveRibbonOrder(upBtn.dataset.moveUp, -1);
+        return;
+      }
+      const downBtn = e.target.closest('[data-move-down]');
+      if (downBtn) {
+        moveRibbonOrder(downBtn.dataset.moveDown, 1);
+        return;
+      }
+      const removeBtn = e.target.closest('[data-remove-code]');
+      if (removeBtn) {
+        state.selectedCodes.delete(removeBtn.dataset.removeCode);
+        renderAll();
+      }
+    });
+
+    function clearDragIndicators() {
+      els.orderedTableBody.querySelectorAll('tr.draggable-row').forEach(row => {
+        row.classList.remove('dragging', 'drag-over-top', 'drag-over-bottom');
+      });
+    }
+
+    els.orderedTableBody.addEventListener('dragstart', e => {
+      const row = e.target.closest('tr.draggable-row[data-ribbon-code]');
+      if (!row) return;
+      draggedCode = row.dataset.ribbonCode;
+      row.classList.add('dragging');
+      if (e.dataTransfer) {
+        e.dataTransfer.effectAllowed = 'move';
+        e.dataTransfer.setData('text/plain', draggedCode);
+      }
+    });
+
+    els.orderedTableBody.addEventListener('dragover', e => {
+      if (!draggedCode) return;
+      const row = e.target.closest('tr.draggable-row[data-ribbon-code]');
+      if (!row || row.dataset.ribbonCode === draggedCode) return;
+      e.preventDefault();
+      if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+      els.orderedTableBody.querySelectorAll('tr.draggable-row').forEach(r => {
+        r.classList.remove('drag-over-top', 'drag-over-bottom');
+      });
+      const rect = row.getBoundingClientRect();
+      const isBottomHalf = (e.clientY - rect.top) > rect.height / 2;
+      row.classList.add(isBottomHalf ? 'drag-over-bottom' : 'drag-over-top');
+    });
+
+    els.orderedTableBody.addEventListener('dragleave', e => {
+      const row = e.target.closest('tr.draggable-row');
+      if (row && !row.contains(e.relatedTarget)) {
+        row.classList.remove('drag-over-top', 'drag-over-bottom');
+      }
+    });
+
+    els.orderedTableBody.addEventListener('drop', e => {
+      if (!draggedCode) return;
+      e.preventDefault();
+      const row = e.target.closest('tr.draggable-row[data-ribbon-code]');
+      if (row && row.dataset.ribbonCode !== draggedCode) {
+        const rect = row.getBoundingClientRect();
+        const insertAfter = (e.clientY - rect.top) > rect.height / 2;
+        const fromCode = draggedCode;
+        draggedCode = null;
+        clearDragIndicators();
+        reorderRibbonByDrop(fromCode, row.dataset.ribbonCode, insertAfter);
+      } else {
+        draggedCode = null;
+        clearDragIndicators();
+      }
+    });
+
+    els.orderedTableBody.addEventListener('dragend', () => {
+      draggedCode = null;
+      clearDragIndicators();
+    });
+
+    els.btnResetOrder.addEventListener('click', () => {
+      state.customOrder = [];
+      renderPreview();
+      showToast('국방부 부대관리훈령 규정 서열순으로 복원되었습니다.');
     });
 
     document.getElementById('btnFinalPrint').addEventListener('click', () => {
       if (buildPrintDocument()) {
         window.print();
       }
-    });
-
-    document.getElementById('btnImportJson').addEventListener('click', () => {
-      els.jsonFileInput.value = '';
-      els.jsonFileInput.click();
-    });
-
-    els.jsonFileInput.addEventListener('change', e => {
-      const file = e.target.files[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = () => {
-        try {
-          const parsed = JSON.parse(reader.result);
-          const map = parsed.customImages || parsed;
-          if (typeof map !== 'object' || Array.isArray(map)) throw new Error('Invalid JSON');
-          let count = 0;
-          for (const [k, v] of Object.entries(map)) {
-            if (RIBBON_DB.some(x => x.code === k) && v && v.dataUrl) {
-              customImages[k] = v;
-              count += 1;
-            }
-          }
-          try { localStorage.setItem(STORAGE_IMG_KEY, JSON.stringify(customImages)); } catch (err) {}
-          renderAll();
-          showToast(`실제 약장 이미지 ${count}종을 불러왔습니다.`);
-        } catch (err) {
-          showToast('유효한 약장 이미지 JSON 파일이 아닙니다.');
-        }
-      };
-      reader.readAsText(file, 'utf-8');
     });
 
     document.getElementById('btnResetAll').addEventListener('click', () => {
@@ -2220,6 +2482,7 @@
       state.redCrossPaid = false;
       state.excludedAutoCodes.clear();
       state.selectedCodes.clear();
+      state.customOrder = [];
       state.cols = 3;
       state.search = '';
       state.branchFilter = '전체';
